@@ -46,7 +46,7 @@ const ogUrl = new URL(og.src, siteUrl);
     <link rel="canonical" href={canonical} />
     {noindex && <meta name="robots" content="noindex" />}
     <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#0f0f0f" />
+    <meta name="theme-color" content="#0b0a10" />
     <script is:inline>
       document.documentElement.classList.add('js');
     </script>
@@ -133,16 +133,14 @@ const ogUrl = new URL(og.src, siteUrl);
     justify-content: center;
     width: 48px;
     height: 48px;
-    border: 1px solid rgb(255 204 0 / 0.3);
+    border: 1px solid rgb(var(--accent-rgb) / 0.35);
     border-radius: 50%;
-    background: rgb(255 204 0 / 0.15);
+    background: rgb(var(--accent-rgb) / 0.15);
     color: var(--accent);
     cursor: pointer;
     opacity: 0;
     visibility: hidden;
     transform: translateY(20px);
-    -webkit-backdrop-filter: blur(10px);
-    backdrop-filter: blur(10px);
     transition:
       opacity var(--dur) ease,
       visibility var(--dur) ease,
