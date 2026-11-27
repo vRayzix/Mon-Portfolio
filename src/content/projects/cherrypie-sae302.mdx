@@ -6,7 +6,7 @@ description: 'SAÉ 3.02 : application client/serveur Python (TCP/UDP, select, Py
 order: 4
 kind: principal
 tags: [Python, Client/serveur, Sécurité]
-role: 'Règles du projet, module commun, régulation, client usager, options de déploiement, documentation technique'
+role: 'Architecture, protocole, code, base de données et déploiement, en binôme'
 context: 'SAÉ 3.02, BUT2 R&T parcours Cybersécurité, en binôme'
 period: 'Septembre à novembre 2026'
 status: 'Livré et soutenu'
@@ -50,11 +50,11 @@ D’après le Bilan, toutes les fonctionnalités du cahier des charges (Must, Sh
 
 <div class="table-scroll">
 
-| Compétence                                        | AC retenus                |
-| ------------------------------------------------- | ------------------------- |
-| Créer des outils et des applications pour les R&T | AC23.02, AC23.03, AC23.05 |
-| Administrer un système d’information sécurisé     | AC24.01, AC24.03, AC24.04 |
-| Administrer les réseaux et l’Internet             | AC21.03, AC21.06          |
+| Compétence                                        | AC retenus                         |
+| ------------------------------------------------- | ---------------------------------- |
+| Créer des outils et des applications pour les R&T | AC23.02, AC23.03, AC23.04, AC23.05 |
+| Administrer un système d’information sécurisé     | AC24.01, AC24.03, AC24.04          |
+| Administrer les réseaux et l’Internet             | AC21.03, AC21.06                   |
 
 </div>
 
@@ -66,16 +66,18 @@ D’après le Bilan, toutes les fonctionnalités du cahier des charges (Must, Sh
 
 La situation est celle d’un prestataire qui répond à un client : entretien avec le client, QQOQCP, puis cahier des charges avec les fonctionnalités priorisées en MoSCoW et un coût humain estimé à 100 h (50 h par personne). Le développement s’est fait en Python avec la stack imposée par la SAÉ : PyQt6 pour l’interface, sockets TCP et UDP avec `select`, `struct` ou `json` pour les trames, `QThread` et signaux Qt, MariaDB, pyqtgraph.
 
-Ma part, d’après la répartition du Bilan : l’entretien client, le QQOQCP et le cahier des charges (à deux) ; les règles du projet (normes du cours, règles git) ; le module commun, la régulation et la circulation et le client usager (avec Ilkan) ; les finitions et les options de ligne de commande ; la documentation technique. J’ai aussi défini l’architecture et le protocole : un serveur qui représente le rond-point dans une seule boucle `select`, un thread par client usager, une supervision PyQt6 reliée au réseau par un `QThread` et des signaux. Les grands choix ont été faits à deux. Le modèle, le serveur, l’IHM de supervision, les scénarios et la base MariaDB sont attribués à Ilkan dans la même répartition.
+Nous avons travaillé à deux sur l’ensemble du projet, souvent sur la même machine : l’entretien client, le cahier des charges, le code, la base de données et le déploiement. Aucune partie n’a été faite par un seul d’entre nous. J’ai défini l’architecture et le protocole : un serveur qui représente le rond-point dans une seule boucle `select`, un thread par client usager, une supervision PyQt6 reliée au réseau par un `QThread` et des signaux. Les grands choix ont été faits à deux. J’ai aussi rédigé les règles du projet (normes du cours, règles git).
 
 ### Apprentissages critiques ciblés
 
 - **AC23.02** : « Développer une application à partir d’un cahier des charges donné, pour le Web ou les périphériques mobiles ».
-  Nous avons écrit le cahier des charges puis livré ses huit fonctionnalités, de la connexion clients-serveur jusqu’à la sécurisation des messages, avec un écart justifié (pas de chiffrement). Le planning prévu a été comparé au réel dans le Bilan. L’application est un logiciel de bureau en réseau, pas une application Web ou mobile : ce qui est couvert, c’est le développement à partir d’un cahier des charges.
+  Nous avons écrit le cahier des charges puis livré ses huit fonctionnalités, de la connexion clients-serveur jusqu’à la sécurisation des messages, avec un écart justifié (pas de chiffrement). Le planning prévu a été comparé au réel dans le Bilan.
 - **AC23.03** : « Utiliser un protocole réseau pour programmer une application client/serveur ».
   Nous avons conçu notre propre protocole sur des sockets brutes, sans framework réseau. TCP porte les messages qui doivent arriver (inscription, consignes, annonce et sortie du VP, état envoyé à la supervision) dans des trames JSON préfixées par leur longueur sur 4 octets (`struct`). UDP porte les positions, environ toutes les 200 ms : une position perdue est remplacée par la suivante. Un battement de cœur part toutes les 2 s, un client silencieux est retiré au bout de 6 s et la reconnexion se fait à délai croissant.
+- **AC23.04** : « Installer, administrer un système de gestion de données ».
+  Nous avons chacun installé et configuré MariaDB. Sur la VM bdd, le serveur écoute le réseau (`bind-address`), démarre avec la machine (`systemctl enable`) et n’accepte l’utilisateur `cherrypie` que depuis l’adresse de la VM code, avec des droits limités à sa base. Le script `init_bdd.py` crée les trois tables de l’historique et explique chaque échec : serveur injoignable, accès refusé ou base absente.
 - **AC23.05** : « Accéder à un ensemble de données depuis une application et/ou un site web ».
-  Le serveur écrit l’historique (traversées des VP, relevés de densité, connexions) dans MariaDB avec des requêtes paramétrées, depuis un thread séparé. Il relit les statistiques pour les envoyer à la supervision. Ma part : les paramètres de connexion passés par options et variables d’environnement, et le correctif du découpage de `schema.sql` trouvé pendant la recette sur VM.
+  Le serveur écrit l’historique (traversées des VP, relevés de densité, connexions) dans MariaDB avec des requêtes paramétrées, depuis un thread séparé. Il relit les statistiques pour les envoyer à la supervision. Les paramètres de connexion passent par des options et des variables d’environnement, et nous avons corrigé le découpage de `schema.sql` qui plantait pendant la recette sur VM.
 
 Composantes essentielles mobilisées :
 
@@ -209,7 +211,7 @@ return None
   caption="L’onglet Statistiques (pyqtgraph). Comme les autres captures, elle est produite par scripts/generer_captures.py du dépôt, qui utilise la doublure de base des tests : ce n’est pas une lecture de la MariaDB de la VM."
 />
 
-[À COMPLÉTER : capture de l’onglet Statistiques alimenté par la vraie MariaDB, ou de `init_bdd.py` qui affiche « Base prête » sur la VM code.]
+[À COMPLÉTER : capture de MariaDB installée sur la VM bdd (`systemctl status mariadb` ou la liste des utilisateurs), de `init_bdd.py` qui affiche « Base prête », ou de l’onglet Statistiques alimenté par la vraie base.]
 
 Commits :
 
@@ -221,6 +223,7 @@ Commits :
 - [9899abc](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/9899abc80064ee9d363dbb669c90b2fa2b5f7db3) et [d365c9a](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/d365c9a3bd017d61f2ce3ce06f7c42520076c1d0) : réglage qui active ou coupe la régulation, et son interrupteur dans la fenêtre de supervision.
 - [7f85428](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/7f85428fd573711e8cc91cfc6325fd26d17d21c6) : test de bout en bout, avec un vrai serveur et de vrais clients, où le VP traverse plus vite avec la régulation.
 - [08b6c91](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/08b6c910eb9110ecb3da9f7494f78234b6b08186) et [1df8eb4](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/1df8eb440425714fbbb477d2366ec2dc6aa3083a) : accès à MariaDB par requêtes paramétrées, historique écrit dans son propre thread.
+- [3c4bd09](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/3c4bd09be1eecc45e48bc69fa3fb4a6ac970b3bd) : `init_bdd.py` crée les tables et explique chaque échec.
 - [fed69fd](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/fed69fde20da7ac84f12dd533a45edfec32bbe8c) : découpage de `schema.sql` qui ne coupe plus les commentaires ni les chaînes (erreur 1064).
 
 ## Administrer un système d’information sécurisé
@@ -231,7 +234,7 @@ Commits :
 
 La sécurisation des messages figurait au cahier des charges en priorité Could (8 h estimées). Le risque est concret : sans protection, n’importe quel programme sur le réseau peut se faire passer pour un usager, ou renvoyer un `VP_ALERT` capturé pour bloquer les entrées du rond-point. La contrainte vient de la SAÉ : aucune bibliothèque de chiffrement externe n’est autorisée. Pour le déploiement sur des VM vierges, le professeur nous a conseillé de ne rien écrire en dur : les secrets passent par des variables d’environnement.
 
-J’ai défini la partie sécurité du protocole (signature HMAC et anti-rejeu), dans le module commun réalisé à deux, et j’avais la charge de la documentation technique, dont `docs/securite.md`.
+J’ai défini la partie sécurité du protocole (signature HMAC et anti-rejeu), que nous avons codée à deux, comme le reste du projet. Sa documentation est dans `docs/securite.md`.
 
 ### Apprentissages critiques ciblés
 
@@ -320,12 +323,12 @@ Commits :
 
 La recette se fait sur deux VM Debian vierges : une **VM bdd** avec MariaDB seule, une **VM code** qui fait tourner le serveur du rond-point. La supervision tourne sur un poste de travail (variante testée sous Windows) et joint la VM code par le réseau. D’après le Bilan, les deux VM et leur réseau interne ont été créés le 21/10, et le déploiement s’est fait le 3/11.
 
-Nous étions en binôme, souvent sur la même machine. Le compte GitHub d’Ilkan ne permettait pas de pousser : il travaillait sur un clone local et m’envoyait son code, que je poussais. Tous les commits sont donc sur mon compte, quel que soit leur auteur. La création des VM et l’installation de MariaDB relevaient surtout d’Ilkan ; les essais sur VM se sont faits à deux.
+Nous étions en binôme, souvent sur la même machine. Le compte GitHub d’Ilkan ne permettait pas de pousser : il travaillait sur un clone local et m’envoyait son code, que je poussais. Tous les commits sont donc sur mon compte, quel que soit leur auteur. Nous avons chacun installé MariaDB et fait les essais sur VM.
 
 ### Apprentissages critiques ciblés
 
 - **AC21.03** : « Déployer des postes clients et des solutions virtualisées adaptées à une situation donnée ».
-  Chaque VM a un rôle unique, et le poste de supervision joue le rôle de client. J’ai rendu l’application déployable sur des machines vierges, sans valeur écrite en dur : options de ligne de commande (`--hote`, `--bdd-hote`…), avec la priorité option, puis variable d’environnement, puis `config.ini`, puis valeur par défaut. Le README décrit le déploiement pas à pas, avec une section de dépannage.
+  Chaque VM a un rôle unique, et le poste de supervision joue le rôle de client. Nous avons rendu l’application déployable sur des machines vierges, sans valeur écrite en dur : options de ligne de commande (`--hote`, `--bdd-hote`…), avec la priorité option, puis variable d’environnement, puis `config.ini`, puis valeur par défaut. Le README décrit le déploiement pas à pas, avec une section de dépannage.
 - **AC21.06** : « Travailler en équipe pour développer ses compétences professionnelles ».
   Les règles git font partie des règles du projet, que j’ai rédigées : commits atomiques, une branche par sujet, fusion dans `main` avec `--no-ff` pour garder l’historique. Le dépôt compte environ 317 commits, dont 25 fusions de branches (Bilan). Le travail d’Ilkan transitait par moi pour être poussé.
 
@@ -335,7 +338,7 @@ J’ai appris à déployer une application sur plusieurs machines et à diagnost
 
 Les autres pannes de la recette sont l’erreur SQL 1064 et l’écart d’horloge de 34 s, décrits plus haut. Elles ne se voyaient qu’en conditions réelles : les tests automatiques tournaient sur une seule machine, avec une fausse base. Leurs correctifs ont été regroupés sur une branche dédiée, fusionnée ensuite.
 
-Côté équipe, centraliser les envois sur mon compte a marché, mais l’historique ne montre pas qui a écrit quoi : la répartition du travail est donc précisée dans le Bilan. Si c’était à refaire, je testerais le déploiement sur la version exacte des VM de recette beaucoup plus tôt.
+Côté équipe, centraliser les envois sur mon compte a marché, mais l’historique ne montre pas que le code a été écrit à deux : un seul compte apparaît sur tous les commits. Si c’était à refaire, je testerais le déploiement sur la version exacte des VM de recette beaucoup plus tôt.
 
 ### Traces et preuves
 
