@@ -58,11 +58,20 @@
 
 .prose a {
   color: var(--accent);
-  text-decoration-color: rgb(255 204 0 / 0.4);
+  text-decoration-color: rgb(var(--accent-rgb) / 0.4);
 }
 
 .prose a:hover {
   text-decoration-color: var(--accent);
+}
+
+.prose blockquote {
+  margin-inline: 0;
+  padding: var(--space-3) var(--space-5);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--accent-soft);
+  color: var(--fg);
 }
 
 .prose pre {

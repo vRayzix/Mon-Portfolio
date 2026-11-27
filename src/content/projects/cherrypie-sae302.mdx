@@ -1,0 +1,410 @@
+---
+title: 'CherryPie : un rond-point connecté pour les véhicules prioritaires'
+short: 'CherryPie, SAÉ 3.02'
+summary: 'Maquette logicielle du rond-point de Bel Air à Mulhouse : un serveur régule les entrées pour laisser passer les véhicules prioritaires, avec des échanges TCP et UDP signés.'
+description: 'SAÉ 3.02 : application client/serveur Python (TCP/UDP, select, PyQt6, MariaDB) qui régule un rond-point de Mulhouse pour les véhicules prioritaires.'
+order: 4
+kind: principal
+tags: [Python, Client/serveur, Sécurité]
+role: 'Architecture, protocole, code, base de données et déploiement, en binôme'
+context: 'SAÉ 3.02, BUT2 R&T parcours Cybersécurité, en binôme'
+period: 'Septembre à novembre 2026'
+status: 'Livré et soutenu'
+stack:
+  [
+    Python,
+    PyQt6,
+    socket TCP/UDP,
+    select,
+    struct et JSON,
+    HMAC-SHA256,
+    MariaDB,
+    pyqtgraph,
+    Debian,
+    Git,
+  ]
+cover: ../../assets/projects/cherrypie/vp-double.png
+coverAlt: 'Fenêtre de supervision CherryPie : plan du rond-point de Bel Air avec ses quatre branches, et le véhicule prioritaire qui double par la gauche des voitures rangées au bord du boulevard des Nations.'
+links:
+  - label: 'Dépôt GitHub du projet'
+    url: 'https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante'
+---
+
+import Figure from '../../components/Figure.astro';
+import vpSans from '../../assets/projects/cherrypie/vp-sans-regulation.png';
+import vpAvec from '../../assets/projects/cherrypie/vp-avec-regulation.png';
+import suivi from '../../assets/projects/cherrypie/suivi.png';
+import statistiques from '../../assets/projects/cherrypie/statistiques.png';
+
+## Présentation
+
+Projet de la SAÉ 3.02 « Développer une application communicante », réalisé en binôme avec Ilkan Guney (groupe CherryPie, BUT2 R&T, IUT de Colmar). Cette page est mon portfolio de compétences pour ce projet : pour chaque compétence, le contexte, les apprentissages critiques (AC) visés, une analyse réflexive et des preuves vérifiables.
+
+Le client est le responsable des déplacements des véhicules prioritaires (VP) ; nous jouons un cabinet de conseil et de développement. La problématique, telle que nous l’avons écrite dans le cahier des charges :
+
+> La densité du trafic aux heures de pointe ralentit le passage des véhicules prioritaires sur le trajet le plus rapide et le plus sûr entre un point A et un point B, ce qui augmente le risque d’accident et le temps d’intervention.
+
+Notre réponse est une maquette logicielle du rond-point de Bel Air, à Mulhouse. Un **serveur** joue le rond-point, chaque **usager** (voiture, moto, trottinette, piéton, VP) est un client, et une **supervision** PyQt6 affiche la scène. Le serveur reçoit les positions, calcule la densité de chaque branche, détecte le VP, régule les entrées et envoie des consignes ciblées : `ATTENDEZ`, `DEGAGEZ`, `CHANGEZ_VOIE`, `OK_PASSER`.
+
+D’après le Bilan, toutes les fonctionnalités du cahier des charges (Must, Should, Could) sont réalisées. Résultat mesuré en simulation : **le VP traverse le rond-point en environ 7 à 8 s avec la régulation, contre environ 14 à 23 s sans**. Limites assumées : pas de chiffrement des messages, comportements des usagers idéalisés, et le tram du vrai carrefour, prévu en option, abandonné faute de temps.
+
+<div class="table-scroll">
+
+| Compétence                                        | AC retenus                         |
+| ------------------------------------------------- | ---------------------------------- |
+| Créer des outils et des applications pour les R&T | AC23.02, AC23.03, AC23.04, AC23.05 |
+| Administrer un système d’information sécurisé     | AC24.01, AC24.03, AC24.04          |
+| Administrer les réseaux et l’Internet             | AC21.03, AC21.06                   |
+
+</div>
+
+## Créer des outils et des applications pour les R&T
+
+**Niveau : Développer une application R&T.**
+
+### Contexte et situation professionnelle
+
+La situation est celle d’un prestataire qui répond à un client : entretien avec le client, QQOQCP, puis cahier des charges avec les fonctionnalités priorisées en MoSCoW et un coût humain estimé à 100 h (50 h par personne). Le développement s’est fait en Python avec la stack imposée par la SAÉ : PyQt6 pour l’interface, sockets TCP et UDP avec `select`, `struct` ou `json` pour les trames, `QThread` et signaux Qt, MariaDB, pyqtgraph.
+
+Nous avons travaillé à deux sur l’ensemble du projet, souvent sur la même machine : l’entretien client, le cahier des charges, le code, la base de données et le déploiement. Aucune partie n’a été faite par un seul d’entre nous. J’ai défini l’architecture et le protocole : un serveur qui représente le rond-point dans une seule boucle `select`, un thread par client usager, une supervision PyQt6 reliée au réseau par un `QThread` et des signaux. Les grands choix ont été faits à deux. J’ai aussi rédigé les règles du projet (normes du cours, règles git).
+
+### Apprentissages critiques ciblés
+
+- **AC23.02** : « Développer une application à partir d’un cahier des charges donné, pour le Web ou les périphériques mobiles ».
+  Nous avons écrit le cahier des charges puis livré ses huit fonctionnalités, de la connexion clients-serveur jusqu’à la sécurisation des messages, avec un écart justifié (pas de chiffrement). Le planning prévu a été comparé au réel dans le Bilan.
+- **AC23.03** : « Utiliser un protocole réseau pour programmer une application client/serveur ».
+  Nous avons conçu notre propre protocole sur des sockets brutes, sans framework réseau. TCP porte les messages qui doivent arriver (inscription, consignes, annonce et sortie du VP, état envoyé à la supervision) dans des trames JSON préfixées par leur longueur sur 4 octets (`struct`). UDP porte les positions, environ toutes les 200 ms : une position perdue est remplacée par la suivante. Un battement de cœur part toutes les 2 s, un client silencieux est retiré au bout de 6 s et la reconnexion se fait à délai croissant.
+- **AC23.04** : « Installer, administrer un système de gestion de données ».
+  Nous avons chacun installé et configuré MariaDB. Sur la VM bdd, le serveur écoute le réseau (`bind-address`), démarre avec la machine (`systemctl enable`) et n’accepte l’utilisateur `cherrypie` que depuis l’adresse de la VM code, avec des droits limités à sa base. Le script `init_bdd.py` crée les trois tables de l’historique et explique chaque échec : serveur injoignable, accès refusé ou base absente.
+- **AC23.05** : « Accéder à un ensemble de données depuis une application et/ou un site web ».
+  Le serveur écrit l’historique (traversées des VP, relevés de densité, connexions) dans MariaDB avec des requêtes paramétrées, depuis un thread séparé. Il relit les statistiques pour les envoyer à la supervision. Les paramètres de connexion passent par des options et des variables d’environnement, et nous avons corrigé le découpage de `schema.sql` qui plantait pendant la recette sur VM.
+
+Composantes essentielles mobilisées :
+
+- **CE3.01** « en étant à l’écoute des besoins du client » : entretien, QQOQCP et cahier des charges rédigés avant toute ligne de code, sans outil d’IA.
+- **CE3.02** « en documentant le travail réalisé » : protocole, sécurité, UML et géométrie documentés dans `docs/`, et README de déploiement avec une section de dépannage.
+- **CE3.04** « en choisissant les outils de développement adaptés » : TCP pour ce qui ne doit pas se perdre, UDP pour les positions envoyées en continu, `select` pour servir tous les clients sans un thread par client, dépendances épinglées dans `requirements.txt`.
+- **CE3.05** « en intégrant les problématiques de sécurité » : toutes les trames sont signées (voir la compétence suivante).
+
+### Description réflexive
+
+J’ai commencé par l’architecture, parce que la stack imposait un choix structurant : servir plusieurs clients avec `select` et des sockets non bloquantes, sans créer un thread par client côté serveur. C’est ce que j’ai le plus appris sur le plan technique. TCP ne délimite pas les messages : un `recv()` peut rendre une demi-trame ou deux trames collées, d’où l’en-tête de longueur.
+
+Côté interface, j’ai appris la règle de Qt : on ne touche jamais un widget depuis un thread secondaire. Tout passe par des signaux, que Qt remet à l’interface dans son propre thread.
+
+Une difficulté est venue des données. Le script de création de la base passait tous les tests, mais il plantait sur une vraie MariaDB avec l’erreur 1064. Le découpage naïf de `schema.sql` sur chaque « ; » coupait un commentaire en deux. Nous l’avons remplacé par un découpage par expression régulière. Les tests utilisaient une fausse base et ne pouvaient pas voir ce défaut : un essai réel ne se remplace pas.
+
+Pour le code, j’ai utilisé Claude Code dans les limites déclarées dans l’IAgraphie (voir [Usage de l’IA](#usage-de-lia)). J’ai appris à travailler avec un assistant IA sans perdre la maîtrise : relire, tester, comprendre chaque choix.
+
+À la soutenance du 25/11, le projet a été jugé très bien. Le professeur a apprécié le bouton « Régulation active », qui montre la différence avec et sans régulation sur le même scénario. Le point à améliorer : nous savons analyser le code, mais nous devons encore mieux l’expliquer à l’oral. Si c’était à refaire, je m’entraînerais plus tôt à expliquer le code à voix haute, pas seulement à le relire.
+
+### Traces et preuves
+
+**Extrait du cahier des charges**, périmètre fonctionnel et coût humain :
+
+<div class="table-scroll">
+
+| Fonctionnalité                       | Priorité (MoSCoW) | Complexité (1-5) | Coût humain (h) |
+| ------------------------------------ | ----------------- | ---------------- | --------------- |
+| Connexion clients ↔ serveur          | Must              | 3                | 12h             |
+| Détection véhicule prioritaire       | Must              | 3                | 8h              |
+| Calcul densité du trafic             | Must              | 4                | 14h             |
+| Régulation des entrées du rond-point | Must              | 5                | 18h             |
+| Notifications usagers                | Must              | 3                | 12h             |
+| IHM supervision 2D                   | Must              | 4                | 18h             |
+| Historique + stats                   | Should            | 3                | 10h             |
+| Sécurisation des messages            | Could             | 4                | 8h              |
+
+</div>
+
+**La boucle `select` du serveur** ([`serveur.py`](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/blob/a2cf11f447e2a23365f038a351f440aec0a66a1a/src/cherrypie/serveur/serveur.py#L180-L194)) : une seule boucle surveille la socket d’écoute TCP, la socket UDP et les sockets des clients.
+
+```python
+def __attendre_et_traiter(self, attente: float) -> None:
+    numeros = {connexion.socket: numero for numero, connexion in self.__connexions.items()}
+    a_lire = [self.__ecoute_tcp, self.__socket_udp, *numeros]
+    a_ecrire = [connexion.socket for connexion in self.__connexions.values() if connexion.octets_en_attente]
+    lisibles, inscriptibles, _ = select.select(a_lire, a_ecrire, [], attente)
+    for prise in inscriptibles:
+        self.__proteger(numeros[prise], self.__vider)
+    for prise in lisibles:
+        if prise is self.__ecoute_tcp:
+            self.__accepter()
+        elif prise is self.__socket_udp:
+            self.__lire_udp()
+        else:
+            self.__proteger(numeros[prise], self.__lire_tcp)
+```
+
+**Le découpage des trames TCP** ([`trame.py`](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/blob/a2cf11f447e2a23365f038a351f440aec0a66a1a/src/cherrypie/commun/trame.py#L34-L52)) : chaque trame commence par la longueur de sa charge utile, sur 4 octets en ordre réseau (`"!I"`).
+
+```python
+def ajouter(self, octets: bytes) -> list[bytes]:
+    self.__tampon.extend(octets)
+    trames = []
+    while len(self.__tampon) >= TAILLE_EN_TETE:
+        (longueur,) = struct.unpack_from(FORMAT_EN_TETE, self.__tampon)
+        if longueur > TAILLE_MAX_TRAME:
+            raise TrameInvalideError(f"trame annoncée de {longueur} octets, limite {TAILLE_MAX_TRAME}")
+        fin = TAILLE_EN_TETE + longueur
+        if len(self.__tampon) < fin:
+            break
+        trames.append(bytes(self.__tampon[TAILLE_EN_TETE:fin]))
+        del self.__tampon[:fin]
+    return trames
+```
+
+**Le réseau de la supervision dans un `QThread`** ([`fenetre_supervision.py`](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/blob/a2cf11f447e2a23365f038a351f440aec0a66a1a/src/cherrypie/ihm/fenetre_supervision.py#L89-L91)) : le travailleur réseau ne touche aucun widget, il émet des signaux que la fenêtre traite dans son thread.
+
+```python
+self.__fil = QThread(self)
+self.__reseau = ReseauSupervision(config)
+self.__reseau.moveToThread(self.__fil)
+...
+self.__fil.started.connect(self.__reseau.tourner)
+self.__reseau.etat_recu.connect(self.__afficher_etat)
+self.__reseau.etat_recu.connect(self.__panneau_suivi.noter_etat)
+```
+
+**Les règles du régulateur** ([`regulateur.py`](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/blob/a2cf11f447e2a23365f038a351f440aec0a66a1a/src/cherrypie/serveur/regulateur.py#L138-L164)), appliquées dans l’ordre à chaque usager :
+
+```python
+if isinstance(usager, VehiculePrioritaire):
+    return None
+if not vps:
+    return self.__consigne_de_dosage(usager, branche_temporisee)
+if isinstance(usager, Pieton):
+    ...
+chemin_restant = set(self.__chemin_restant(usager))
+if usager.etape is Etape.ANNEAU and chemin_restant & devant_les_vps:
+    return CodeNotification.DEGAGEZ, TEXTE_DEGAGEZ
+if usager.etape is Etape.APPROCHE:
+    if any(self.__devant_le_vp(usager, vp) for vp, _ in vps):
+        return CodeNotification.CHANGEZ_VOIE, TEXTE_CHANGEZ_VOIE
+    if chemin_restant & reserves:
+        return CodeNotification.ATTENDEZ, TEXTE_ATTENDEZ_VP
+return None
+```
+
+<div class="figure-row">
+  <Figure
+    src={vpAvec}
+    alt="Avec régulation, le véhicule prioritaire roule sur la voie intérieure de l’anneau, sur des segments réservés en orange, pendant que les voitures attendent à leur ligne avec la consigne ATTENDEZ."
+    caption="Avec régulation, 8 s après le départ du VP : il roule déjà sur l’anneau, les entrées qui croisent sa trajectoire attendent."
+  />
+  <Figure
+    src={vpSans}
+    alt="Sans régulation, au même moment du scénario, le véhicule prioritaire vient seulement d’atteindre l’anneau, derrière la file de voitures."
+    caption="Sans régulation, au même moment du scénario : le VP vient seulement d’atteindre l’anneau, après avoir attendu derrière la file."
+  />
+</div>
+
+<Figure
+  src={suivi}
+  alt="Section Suivi de la supervision : liste des clients connectés avec leur trajet, et journal horodaté des consignes ATTENDEZ et OK_PASSER envoyées par le serveur."
+  caption="La section « Suivi » : clients connectés et consignes reçues du serveur, horodatées."
+/>
+
+<Figure
+  src={statistiques}
+  alt="Onglet Statistiques : temps de traversée du VP avec et sans régulation, et courbes de densité des quatre branches."
+  caption="L’onglet Statistiques (pyqtgraph). Comme les autres captures, elle est produite par scripts/generer_captures.py du dépôt, qui utilise la doublure de base des tests : ce n’est pas une lecture de la MariaDB de la VM."
+/>
+
+[À COMPLÉTER : capture de MariaDB installée sur la VM bdd (`systemctl status mariadb` ou la liste des utilisateurs), de `init_bdd.py` qui affiche « Base prête », ou de l’onglet Statistiques alimenté par la vraie base.]
+
+Commits :
+
+- [c209914](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/c2099148bfdc752156ec15a06f80158523140519) : boucle `select` sur les sockets TCP et UDP.
+- [8bc2a75](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/8bc2a7556a8062f90fba3b899ff67d0785c773fb) et [53aefbf](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/53aefbfd7151516f53de060be21dde895ee613e4) : découpage des trames TCP par en-tête de longueur, et ses tests (lectures partielles, trames collées).
+- [b967bfa](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/b967bfafe1c6d1bc9772adbfa84aedb836e3b698) : documentation du protocole (enveloppe, trames, types de messages).
+- [7f98947](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/7f989475606fc4446d26a14c6188015cc1b5ab3a) et [3593f72](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/3593f72c8ec63fe72ab6da505a70a23e02a99be2) : réseau de la supervision dans un `QThread`, rappels des clients usagers relayés en signaux Qt.
+- [483e077](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/483e0773a1ad525d51d686780ce24a6bc98f2eff) et [a54e0fa](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/a54e0fa10a6cfeab309ea1d65bb28e9815976174) : consignes autour d’un VP, puis dosage des entrées quand une branche est en densité forte.
+- [9899abc](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/9899abc80064ee9d363dbb669c90b2fa2b5f7db3) et [d365c9a](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/d365c9a3bd017d61f2ce3ce06f7c42520076c1d0) : réglage qui active ou coupe la régulation, et son interrupteur dans la fenêtre de supervision.
+- [7f85428](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/7f85428fd573711e8cc91cfc6325fd26d17d21c6) : test de bout en bout, avec un vrai serveur et de vrais clients, où le VP traverse plus vite avec la régulation.
+- [08b6c91](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/08b6c910eb9110ecb3da9f7494f78234b6b08186) et [1df8eb4](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/1df8eb440425714fbbb477d2366ec2dc6aa3083a) : accès à MariaDB par requêtes paramétrées, historique écrit dans son propre thread.
+- [3c4bd09](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/3c4bd09be1eecc45e48bc69fa3fb4a6ac970b3bd) : `init_bdd.py` crée les tables et explique chaque échec.
+- [fed69fd](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/fed69fde20da7ac84f12dd533a45edfec32bbe8c) : découpage de `schema.sql` qui ne coupe plus les commentaires ni les chaînes (erreur 1064).
+
+## Administrer un système d’information sécurisé
+
+**Niveau : [À COMPLÉTER : libellé du niveau. Dans l’onglet RT2 de la grille, la case reprend par erreur celui de la compétence « Connecter les entreprises et les usagers ».]**
+
+### Contexte et situation professionnelle
+
+La sécurisation des messages figurait au cahier des charges en priorité Could (8 h estimées). Le risque est concret : sans protection, n’importe quel programme sur le réseau peut se faire passer pour un usager, ou renvoyer un `VP_ALERT` capturé pour bloquer les entrées du rond-point. La contrainte vient de la SAÉ : aucune bibliothèque de chiffrement externe n’est autorisée. Pour le déploiement sur des VM vierges, le professeur nous a conseillé de ne rien écrire en dur : les secrets passent par des variables d’environnement.
+
+J’ai défini la partie sécurité du protocole (signature HMAC et anti-rejeu), que nous avons codée à deux, comme le reste du projet. Sa documentation est dans `docs/securite.md`.
+
+### Apprentissages critiques ciblés
+
+- **AC24.01** : « Cyber - Connaître, utiliser les bonnes pratiques et les recommandations de cybersécurité ».
+  Aucun secret dans le code ni dans le dépôt. La clé HMAC et le mot de passe de la base viennent d’une variable d’environnement ou d’une saisie masquée, jamais d’une option de ligne de commande, visible par `ps`, ni de `config.ini`, qui refuse de les contenir. La clé n’apparaît ni dans un `repr` ni dans un message d’erreur, et toutes les requêtes SQL sont paramétrées.
+- **AC24.03** : « Sécuriser les services ».
+  Toutes les trames, TCP comme UDP, sont signées et contrôlées dans l’ordre : format, puis HMAC, puis fraîcheur. Une position UDP n’est acceptée que pour un usager inscrit par une session TCP active. Côté base, l’utilisateur MariaDB `cherrypie` n’a de droits que sur sa base, et seulement depuis l’adresse de la VM code.
+- **AC24.04** : « Choisir les outils cryptographiques adaptés au besoin fonctionnel du système d’information ».
+  Le besoin était l’authenticité, l’intégrité et la fraîcheur des trames. Nous avons retenu HMAC-SHA256 sur le JSON canonique de l’enveloppe, une comparaison en temps constant (`hmac.compare_digest`), un horodatage et un nonce tiré avec `secrets`. Nous n’avons pas chiffré : il aurait fallu une bibliothèque externe interdite, et un chiffrement écrit à la main serait plus dangereux qu’utile. Cette limite est documentée.
+
+Composantes essentielles mobilisées :
+
+- **CE4.01** « en visant un juste compromis entre exigences de sécurité et contraintes d’utilisation » : la fenêtre anti-rejeu de 5 s impose des horloges synchronisées. Plutôt que de l’élargir par défaut, nous l’avons rendue réglable pour dépanner une recette (`--fenetre-anti-rejeu`), en documentant ce qu’on y perd.
+- **CE4.04** « en travaillant en équipe » : choix de sécurité faits à deux, avec la même clé et les mêmes règles appliquées par le serveur, les clients et la supervision.
+
+### Description réflexive
+
+J’ai appris à signer des messages avec HMAC et à me protéger du rejeu, en connaissant la limite : il n’y a pas de chiffrement. Quelqu’un qui écoute le réseau peut lire les positions et les consignes, mais pas les modifier ni en fabriquer.
+
+L’anti-rejeu a un coût que nous avons découvert au déploiement. La fenêtre de 5 s impose des horloges synchronisées entre les VM, et un écart de 34 s entre le poste et la VM faisait refuser toutes les trames, sans message clair. Il faut donc vérifier les horloges au déploiement. Le serveur et les clients expliquent maintenant la cause du refus, et l’option de dépannage permet d’élargir la fenêtre le temps d’une recette.
+
+Sortir les secrets du code, sur conseil du professeur, a aussi changé la façon de déployer : chaque programme lit la clé dans l’environnement ou la demande au clavier, sans l’afficher.
+
+### Traces et preuves
+
+**La signature HMAC** ([`securite.py`](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/blob/a2cf11f447e2a23365f038a351f440aec0a66a1a/src/cherrypie/commun/securite.py#L68-L93)) :
+
+```python
+def signer(self, message: Message) -> Enveloppe:
+    enveloppe = Enveloppe(message, time.time(), secrets.token_hex(TAILLE_NONCE))
+    return dataclasses.replace(enveloppe, hmac=self.__calculer_hmac(enveloppe))
+
+def verifier(self, enveloppe: Enveloppe) -> None:
+    attendu = self.__calculer_hmac(enveloppe)
+    if not hmac.compare_digest(attendu.encode("ascii"), enveloppe.hmac.encode("utf-8")):
+        raise SignatureInvalideError(f"HMAC invalide sur un message de {enveloppe.message.emetteur}")
+
+def __calculer_hmac(self, enveloppe: Enveloppe) -> str:
+    contenu = enveloppe.vers_dict()
+    del contenu["hmac"]
+    canonique = json.dumps(contenu, sort_keys=True, separators=(",", ":"))
+    return hmac.new(self.__cle, canonique.encode("utf-8"), hashlib.sha256).hexdigest()
+```
+
+**La garde anti-rejeu** ([`securite.py`](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/blob/a2cf11f447e2a23365f038a351f440aec0a66a1a/src/cherrypie/commun/securite.py#L125-L144)), appelée après la vérification de la signature :
+
+```python
+def controler(self, enveloppe: Enveloppe, maintenant: float) -> None:
+    ecart = maintenant - enveloppe.ts
+    if abs(ecart) > self.__fenetre:
+        raise HorodatageHorsFenetreError(
+            f"horodatage hors fenêtre ({ecart:+.1f} s) sur un message de {enveloppe.message.emetteur}"
+        )
+    self.__oublier_nonces_expires(maintenant)
+    if enveloppe.nonce in self.__nonces_vus:
+        raise RejeuDetecteError(f"nonce {enveloppe.nonce} déjà reçu de {enveloppe.message.emetteur}")
+    self.__nonces_vus[enveloppe.nonce] = enveloppe.ts
+```
+
+**L’accès à la base limité à la VM code**, extrait du [README de déploiement](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/blob/a2cf11f447e2a23365f038a351f440aec0a66a1a/README.md#1-vm-bdd) :
+
+```sql
+CREATE OR REPLACE USER 'cherrypie'@'$IP_VM_CODE' IDENTIFIED BY '$CHERRYPIE_BDD_MDP';
+GRANT ALL PRIVILEGES ON cherrypie.* TO 'cherrypie'@'$IP_VM_CODE';
+```
+
+**La limite assumée**, extrait de [`docs/securite.md`](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/blob/a2cf11f447e2a23365f038a351f440aec0a66a1a/docs/securite.md#limites-assum%C3%A9es) :
+
+> Pas de confidentialité : les trames circulent en clair. Quelqu’un qui écoute le réseau peut lire les positions et les consignes, mais pas les modifier ni en fabriquer. Chiffrer demanderait une bibliothèque de cryptographie externe, que la stack imposée n’autorise pas, et un chiffrement écrit à la main serait plus dangereux qu’utile.
+
+Commits :
+
+- [a149a1a](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/a149a1ad8b1d315b330e81e4741642986609c30b) : signature HMAC-SHA256 des enveloppes.
+- [a183062](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/a18306260358221b13a3c1496cfbc22252e0645d) et [39cbbab](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/39cbbab4f6f8e03de4cd1df65b23379249343d7f) : garde anti-rejeu sur l’horodatage et les nonces, et ses tests (trame rejouée, trame hors fenêtre).
+- [c9ffe09](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/c9ffe09f86dd42b524c461d894ce616799a7cc5d) : test qui vérifie que la clé HMAC n’apparaît ni dans un `repr` ni dans un refus de signature.
+- [b053977](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/b0539778d8fdf703b911946357b03cef5adde6e3) : positions UDP acceptées seulement après contrôle d’identité.
+- [e532b5e](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/e532b5ed7cd78d22ab793e7f6d965a604a9c0253) et [3ce20bc](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/3ce20bc273de7731225c860e1ce8e2bc917b30b2) : documentation de la sécurité (HMAC, anti-rejeu, limites), puis de l’accès à la base (droits, pare-feu de MariaDB).
+- [e643cc5](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/e643cc59cd0d2ef28c2096e82436eea16aef879d) : secrets sortis de `config.ini`.
+- [21464d8](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/21464d8d2b12fb5d8e783262cfb810a44dec1c61) et [483d03e](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/483d03e0f4bd6e3cf4f6f9d4c13b9e2feda137d4) : fenêtre anti-rejeu réglable pour le dépannage, et conseil affiché quand les trames sont refusées.
+
+## Administrer les réseaux et l’Internet
+
+**Niveau : Administrer un réseau.**
+
+### Contexte et situation professionnelle
+
+La recette se fait sur deux VM Debian vierges : une **VM bdd** avec MariaDB seule, une **VM code** qui fait tourner le serveur du rond-point. La supervision tourne sur un poste de travail (variante testée sous Windows) et joint la VM code par le réseau. D’après le Bilan, les deux VM et leur réseau interne ont été créés le 21/10, et le déploiement s’est fait le 3/11.
+
+Nous étions en binôme, souvent sur la même machine. Le compte GitHub d’Ilkan ne permettait pas de pousser : il travaillait sur un clone local et m’envoyait son code, que je poussais. Tous les commits sont donc sur mon compte, quel que soit leur auteur. Nous avons chacun installé MariaDB et fait les essais sur VM.
+
+### Apprentissages critiques ciblés
+
+- **AC21.03** : « Déployer des postes clients et des solutions virtualisées adaptées à une situation donnée ».
+  Chaque VM a un rôle unique, et le poste de supervision joue le rôle de client. Nous avons rendu l’application déployable sur des machines vierges, sans valeur écrite en dur : options de ligne de commande (`--hote`, `--bdd-hote`…), avec la priorité option, puis variable d’environnement, puis `config.ini`, puis valeur par défaut. Le README décrit le déploiement pas à pas, avec une section de dépannage.
+- **AC21.06** : « Travailler en équipe pour développer ses compétences professionnelles ».
+  Les règles git font partie des règles du projet, que j’ai rédigées : commits atomiques, une branche par sujet, fusion dans `main` avec `--no-ff` pour garder l’historique. Le dépôt compte environ 317 commits, dont 25 fusions de branches (Bilan). Le travail d’Ilkan transitait par moi pour être poussé.
+
+### Description réflexive
+
+J’ai appris à déployer une application sur plusieurs machines et à diagnostiquer une erreur qui n’existait pas chez moi. Sur Debian 13 vierge, des conflits apt ont été réglés avec un `full-upgrade` avant l’installation. La version 26.7.0 du pilote MariaDB plantait (`TypeError`, un délai en `float` au lieu d’un `int`) : je l’ai diagnostiqué puis contourné avec la version 8.0.33. [À COMPLÉTER : le `requirements.txt` du dépôt épingle toujours `mysql-connector-python==26.7.0` et aucun commit ne montre le passage à 8.0.33. Ajouter la preuve ou corriger cette phrase.]
+
+Les autres pannes de la recette sont l’erreur SQL 1064 et l’écart d’horloge de 34 s, décrits plus haut. Elles ne se voyaient qu’en conditions réelles : les tests automatiques tournaient sur une seule machine, avec une fausse base. Leurs correctifs ont été regroupés sur une branche dédiée, fusionnée ensuite.
+
+Côté équipe, centraliser les envois sur mon compte a marché, mais l’historique ne montre pas que le code a été écrit à deux : un seul compte apparaît sur tous les commits. Si c’était à refaire, je testerais le déploiement sur la version exacte des VM de recette beaucoup plus tôt.
+
+### Traces et preuves
+
+**Les deux VM**, extrait du README de déploiement :
+
+<div class="table-scroll">
+
+| VM      | Rôle                  | Paquets                                                |
+| ------- | --------------------- | ------------------------------------------------------ |
+| VM bdd  | MariaDB seule         | `mariadb-server`                                       |
+| VM code | serveur du rond-point | `git`, `python3-venv`, `python3-pip`, `mariadb-client` |
+
+</div>
+
+**La branche de correctifs de la recette**, fusionnée sans avance rapide (`git log --graph --oneline`) :
+
+```text
+*   b52cdb8 Merge branch 'fix/deploiement-recette'
+|\
+| * 9e58562 docs: fenêtre anti-rejeu réglable, conseil sur les horloges et découpage SQL
+| * 9bb5afa docs(readme): section Dépannage, un symptôme par ligne avec sa vérification
+| * 82603e9 docs(readme): deux VM suffisent, secrets d'exemple et horloges avant de lancer
+| * 483d03e fix(reseau): conseil sur les horloges et la clé quand les trames sont refusées
+| * 21464d8 feat(config): option --fenetre-anti-rejeu pour dépanner des horloges décalées
+| * fed69fd fix(bdd): découpage de schema.sql sans couper les commentaires ni les chaînes
+|/
+*   7bd463e Merge branch 'feature/cli-deploiement'
+```
+
+[À COMPLÉTER : captures du déploiement réel : les deux VM Debian, le serveur lancé sur la VM code et la supervision connectée depuis le poste.]
+
+[À COMPLÉTER : extraits des relevés de décisions hebdomadaires (répartition du travail par séance), absents des sources fournies.]
+
+Commits :
+
+- [27033b7](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/27033b7a3e190da62e5c78fa7eb0b8b3826b4552) et [502cf9a](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/502cf9a8822d3ec3b553415ffa355ba408e8102a) : options de ligne de commande pour le serveur, la supervision et `init_bdd.py`, et ordre de résolution des paramètres.
+- [3e8918f](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/3e8918f2c39c46d87a48dbd226e486cb4f86ee30) : README de déploiement sur des VM Debian vierges.
+- [9bb5afa](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/9bb5afa9b543c20541cf0f61ec5602cf393012f4) : section Dépannage, un symptôme par ligne avec sa vérification.
+- [b52cdb8](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/b52cdb822b3f849097a6a0633aa10980b3af5869) : fusion de la branche des correctifs de recette.
+- [811e8f9](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/811e8f9b2047b3752574e163a3171b88051acfc9) et [5f0efcd](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/5f0efcd62d8cf68b609b96e11aa6ab6520187334) : fusions des branches `feature/commun` et `feature/bdd`.
+- [3218f57](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/3218f570c8d7b92318b3db18c258038a19a16a79) : `CLAUDE.md`, le fichier des règles du projet (commandes, configuration, secrets, conventions du dépôt).
+
+## Usage de l’IA
+
+Usage déclaré dans l’IAgraphie remise avec le Bilan. L’outil utilisé est **Claude Code** (extension de VS Code), pour modifier et corriger le code, lancer les tests et créer les commits. Niveaux : N, aucun outil IA ; A, aide ponctuelle ; G, génération de code ou de texte, relue et validée par l’équipe.
+
+<div class="table-scroll">
+
+| Phase du projet                                                           | Niveau |
+| ------------------------------------------------------------------------- | ------ |
+| Entretien client, QQOQCP, cahier des charges                              | N      |
+| Choix du carrefour (Bel Air) et de ses rues                               | N      |
+| Choix d’architecture (client/serveur, TCP/UDP, JSON, HMAC, MariaDB)       | N / A  |
+| Règles du projet (`CLAUDE.md` : normes du cours, règles git)              | A      |
+| Document d’organisation de l’équipe                                       | N      |
+| Code : usage de l’IA sur quelques parties, notamment l’IHM de supervision | G      |
+| Tests automatiques (834 tests), écrits par Claude Code                    | G      |
+| Tests manuels et détection de bugs                                        | N      |
+| Déploiement sur VM (essais sur un PC portable sans IA)                    | N      |
+| Documentation (README, protocole, sécurité, UML, géométrie)               | G      |
+| Relevés hebdomadaires                                                     | N      |
+| Bilan et IAgraphie                                                        | G      |
+| Portfolio : gain de temps pour récupérer les captures                     | A      |
+
+</div>
+
+L’IAgraphie note aussi les erreurs de l’outil : il avait d’abord compté cinq branches au lieu de quatre pour le rond-point, et des tests sur une fausse base ne pouvaient pas voir l’erreur 1064. Le jugement sur ce qui est correct restait le nôtre. Ma façon de travailler avec l’outil : je pilotais, je relisais, je testais sur VM et je déboguais.
+
+[À COMPLÉTER : l’IAgraphie déclare le niveau A pour le portfolio, alors que le texte de cette page a été rédigé avec un assistant IA à partir de mes notes et des livrables. Mettre la déclaration à jour ou réécrire la page.]

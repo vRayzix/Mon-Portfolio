@@ -12,7 +12,7 @@ const photo = Object.values(photos)[0]?.default;
 ---
 
 <section class="hero" id="home" aria-labelledby="hero-title">
-  <canvas class="hero__particles" aria-hidden="true" data-particles></canvas>
+  <canvas class="hero__particles ambient" aria-hidden="true" data-particles></canvas>
   <div class="wrap hero__inner">
     <div class="hero__content">
       <p class="hero__greeting rise">Bonjour, je suis</p>
@@ -23,7 +23,7 @@ const photo = Object.values(photos)[0]?.default;
         <span class="visually-hidden">{roles.join(', ')}</span>
         <span class="typed" aria-hidden="true" data-typed={JSON.stringify(roles)}>
           <span class="typed__text">{roles[0]}</span>
-          <span class="typed__cursor">|</span>
+          <span class="typed__cursor ambient">|</span>
         </span>
       </p>
       <p class="hero__tagline rise rise-delay-2">
@@ -115,9 +115,8 @@ const photo = Object.values(photos)[0]?.default;
 <script>
   const typed = document.querySelector<HTMLElement>('[data-typed]');
   const text = typed?.querySelector<HTMLElement>('.typed__text');
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  if (typed && text && !reduce) {
+  if (typed && text) {
     const roles = JSON.parse(typed.dataset.typed ?? '[]') as string[];
     let role = 0;
     let length = roles[0]?.length ?? 0;
@@ -147,79 +146,118 @@ const photo = Object.values(photos)[0]?.default;
   }
 
   const canvas = document.querySelector<HTMLCanvasElement>('[data-particles]');
-  const context = canvas?.getContext('2d');
+  const context = canvas?.getContext('2d', { alpha: true });
 
-  if (canvas && context && !reduce) {
-    type Dot = { x: number; y: number; vx: number; vy: number; r: number; gold: boolean };
+  if (canvas && context) {
+    type Dot = { x: number; y: number; vx: number; vy: number; r: number; tinted: boolean };
+    const frameBudget = 1000 / 60;
     let dots: Dot[] = [];
     let width = 0;
     let height = 0;
     let frame = 0;
-    let running = false;
-    const pointer = { x: -9999, y: -9999 };
+    let last = 0;
+    let visible = false;
+    const pointer = { x: -9999, y: -9999, clientX: 0, clientY: 0, active: false };
 
     const resize = () => {
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
       width = canvas.clientWidth;
       height = canvas.clientHeight;
-      canvas.width = width * ratio;
-      canvas.height = height * ratio;
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const count = Math.round(Math.min(90, (width * height) / 16000));
+      const count = Math.round(Math.min(60, (width * height) / 22000));
       dots = Array.from({ length: count }, () => ({
         x: Math.random() * width,
         y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.25,
-        vy: (Math.random() - 0.5) * 0.25,
-        r: Math.random() * 1.6 + 0.4,
-        gold: Math.random() < 0.35,
+        vx: (Math.random() - 0.5) * 0.015,
+        vy: (Math.random() - 0.5) * 0.015,
+        r: Math.random() * 1.6 + 0.5,
+        tinted: Math.random() < 0.4,
       }));
     };
 
-    const draw = () => {
+    const plot = (dot: Dot) => {
+      let x = dot.x;
+      let y = dot.y;
+      if (pointer.active) {
+        const dx = x - pointer.x;
+        const dy = y - pointer.y;
+        if (Math.abs(dx) < 120 && Math.abs(dy) < 120) {
+          const distance = Math.hypot(dx, dy);
+          const push = distance < 120 ? (120 - distance) / 120 : 0;
+          x += dx * push * 0.15;
+          y += dy * push * 0.15;
+        }
+      }
+      context.moveTo(x + dot.r, y);
+      context.arc(x, y, dot.r, 0, Math.PI * 2);
+    };
+
+    const draw = (now: number) => {
+      frame = requestAnimationFrame(draw);
+      const elapsed = now - last;
+      if (elapsed < frameBudget - 2) return;
+      const step = Math.min(elapsed, 50);
+      last = now;
+      if (pointer.active) {
+        const box = canvas.getBoundingClientRect();
+        pointer.x = pointer.clientX - box.left;
+        pointer.y = pointer.clientY - box.top;
+      }
       context.clearRect(0, 0, width, height);
       for (const dot of dots) {
-        dot.x += dot.vx;
-        dot.y += dot.vy;
+        dot.x += dot.vx * step;
+        dot.y += dot.vy * step;
         if (dot.x < 0 || dot.x > width) dot.vx *= -1;
         if (dot.y < 0 || dot.y > height) dot.vy *= -1;
-        const dx = dot.x - pointer.x;
-        const dy = dot.y - pointer.y;
-        const distance = Math.hypot(dx, dy);
-        const push = distance < 120 ? (120 - distance) / 120 : 0;
-        context.beginPath();
-        context.arc(dot.x + dx * push * 0.15, dot.y + dy * push * 0.15, dot.r, 0, Math.PI * 2);
-        context.fillStyle = dot.gold ? 'rgba(255, 204, 0, 0.7)' : 'rgba(255, 255, 255, 0.35)';
-        context.fill();
       }
-      frame = requestAnimationFrame(draw);
+      context.beginPath();
+      dots.filter((dot) => dot.tinted).forEach(plot);
+      context.fillStyle = 'rgba(167, 139, 250, 0.75)';
+      context.fill();
+      context.beginPath();
+      dots.filter((dot) => !dot.tinted).forEach(plot);
+      context.fillStyle = 'rgba(255, 255, 255, 0.32)';
+      context.fill();
     };
 
     const start = () => {
-      if (running) return;
-      running = true;
+      if (frame || !visible || document.hidden) return;
+      last = performance.now();
       frame = requestAnimationFrame(draw);
     };
 
     const stop = () => {
-      running = false;
       cancelAnimationFrame(frame);
+      frame = 0;
     };
 
+    let resizeFrame = 0;
     resize();
-    window.addEventListener('resize', resize);
-    canvas.parentElement?.addEventListener('pointermove', (event) => {
-      const box = canvas.getBoundingClientRect();
-      pointer.x = event.clientX - box.left;
-      pointer.y = event.clientY - box.top;
+    window.addEventListener('resize', () => {
+      cancelAnimationFrame(resizeFrame);
+      resizeFrame = requestAnimationFrame(resize);
     });
-    canvas.parentElement?.addEventListener('pointerleave', () => {
-      pointer.x = -9999;
-      pointer.y = -9999;
-    });
-    new IntersectionObserver(([entry]) => (entry?.isIntersecting ? start() : stop())).observe(
-      canvas,
+    document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
+    const host = canvas.parentElement;
+    host?.addEventListener(
+      'pointermove',
+      (event) => {
+        pointer.clientX = event.clientX;
+        pointer.clientY = event.clientY;
+        pointer.active = event.pointerType === 'mouse';
+      },
+      { passive: true },
     );
+    host?.addEventListener('pointerleave', () => {
+      pointer.active = false;
+    });
+    new IntersectionObserver(([entry]) => {
+      visible = entry?.isIntersecting ?? false;
+      if (visible) start();
+      else stop();
+    }).observe(canvas);
   }
 </script>
 
@@ -277,12 +315,10 @@ const photo = Object.values(photos)[0]?.default;
   }
 
   .typed__text {
-    background: linear-gradient(90deg, #ffcc00, #ffffff, #ffcc00, #ffffff, #ffcc00);
-    background-size: 200% 100%;
+    background: linear-gradient(90deg, #c4b5fd 0%, #ffffff 55%, #a78bfa 100%);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
-    animation: gradient-flow 3s linear infinite;
   }
 
   .typed__cursor {
@@ -290,16 +326,6 @@ const photo = Object.values(photos)[0]?.default;
     margin-inline-start: 0.25rem;
     color: var(--accent);
     animation: blink 1s steps(1) infinite;
-  }
-
-  @keyframes gradient-flow {
-    from {
-      background-position: 0% 50%;
-    }
-
-    to {
-      background-position: 200% 50%;
-    }
   }
 
   @keyframes blink {
@@ -358,21 +384,21 @@ const photo = Object.values(photos)[0]?.default;
 
   .electric__glow--1 {
     inset: -6px;
-    border: 1px solid rgb(255 204 0 / 0.6);
+    border: 1px solid rgb(var(--accent-rgb) / 0.6);
     filter: blur(1px);
     z-index: 2;
   }
 
   .electric__glow--2 {
     inset: -6px;
-    border: 1px solid #ffdf5c;
+    border: 1px solid #c4b5fd;
     filter: blur(4px);
     z-index: 2;
   }
 
   .electric__bg {
     z-index: 0;
-    background: linear-gradient(-30deg, #ffdf5c, transparent, var(--accent));
+    background: linear-gradient(-30deg, #c4b5fd, transparent, var(--accent));
     opacity: 0.3;
     filter: blur(32px);
     transform: scale(1.1);
@@ -389,9 +415,9 @@ const photo = Object.values(photos)[0]?.default;
     overflow: hidden;
     border-radius: 50%;
     background:
-      radial-gradient(circle at 30% 25%, rgb(255 204 0 / 0.18), transparent 55%),
+      radial-gradient(circle at 30% 25%, rgb(var(--accent-rgb) / 0.18), transparent 55%),
       radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1px) 0 0 / 14px 14px,
-      #1a1a1a;
+      var(--bg-subtle);
   }
 
   .profile :global(picture),
@@ -406,7 +432,7 @@ const photo = Object.values(photos)[0]?.default;
       filter: none;
       box-shadow:
         0 0 8px var(--accent),
-        0 0 16px rgb(255 204 0 / 0.5);
+        0 0 16px rgb(var(--accent-rgb) / 0.5);
     }
   }
 

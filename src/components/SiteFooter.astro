@@ -87,7 +87,7 @@ const socials = [
     overflow: hidden;
     margin-block-start: var(--section-gap);
     padding: 5rem var(--space-6) 0;
-    border-block-start: 1px solid #1f1f1f;
+    border-block-start: 1px solid var(--border-strong);
     background: var(--bg-deep);
     color: var(--fg-body);
   }
@@ -98,7 +98,7 @@ const socials = [
     inset-inline-start: -150px;
     width: 500px;
     height: 500px;
-    background: radial-gradient(circle, rgb(255 204 0 / 0.15) 0%, transparent 60%);
+    background: radial-gradient(circle, rgb(var(--accent-rgb) / 0.14) 0%, transparent 60%);
     pointer-events: none;
   }
 
@@ -124,7 +124,7 @@ const socials = [
 
   .footer__desc {
     max-width: 90%;
-    color: #a3a3a3;
+    color: var(--fg-muted);
     font-size: 0.95rem;
     line-height: 1.8;
   }
@@ -154,7 +154,7 @@ const socials = [
   }
 
   .footer__links a {
-    color: #a3a3a3;
+    color: var(--fg-muted);
     font-size: 0.95rem;
     text-decoration: none;
   }
@@ -172,7 +172,7 @@ const socials = [
   .footer__mail {
     display: inline-block;
     margin-block-start: var(--space-5);
-    color: #a3a3a3;
+    color: var(--fg-muted);
     font-size: 0.9rem;
     overflow-wrap: anywhere;
     text-decoration: none;
@@ -191,7 +191,7 @@ const socials = [
     max-width: var(--max-w);
     margin-inline: auto;
     padding-block: var(--space-5);
-    border-block-start: 1px solid #1f1f1f;
+    border-block-start: 1px solid var(--border-strong);
     color: var(--fg-faint);
     font-size: 0.85rem;
   }

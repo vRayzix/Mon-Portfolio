@@ -149,17 +149,17 @@ const initials = site.name
     justify-content: center;
     height: var(--nav-h);
     padding-inline: var(--space-6);
-    background: rgb(15 15 15 / 0.95);
+    background: rgb(11 10 16 / 0.95);
     transition:
       background-color var(--dur) ease,
       box-shadow var(--dur) ease;
   }
 
   .navbar.is-scrolled {
-    background: rgb(15 15 15 / 0.7);
+    background: rgb(11 10 16 / 0.7);
     box-shadow: 0 4px 30px rgb(0 0 0 / 0.3);
-    -webkit-backdrop-filter: blur(20px);
-    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
   }
 
   .navbar__inner {
@@ -281,7 +281,7 @@ const initials = site.name
 
   @media (max-width: 968px) {
     .navbar.is-scrolled {
-      background: rgb(15 15 15 / 0.95);
+      background: rgb(11 10 16 / 0.95);
       -webkit-backdrop-filter: none;
       backdrop-filter: none;
     }
@@ -306,11 +306,9 @@ const initials = site.name
       width: 70%;
       max-width: 300px;
       height: 100dvh;
-      background: rgb(15 15 15 / 0.95);
+      background: rgb(11 10 16 / 0.95);
       box-shadow: -10px 0 30px rgb(0 0 0 / 0.5);
       visibility: hidden;
-      -webkit-backdrop-filter: blur(20px);
-      backdrop-filter: blur(20px);
       transition:
         right 400ms ease,
         visibility 0s linear 400ms;
