@@ -65,6 +65,15 @@
   text-decoration-color: var(--accent);
 }
 
+.prose blockquote {
+  margin-inline: 0;
+  padding: var(--space-3) var(--space-5);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--accent-soft);
+  color: var(--fg);
+}
+
 .prose pre {
   overflow-x: auto;
   padding: var(--space-4) var(--space-5);
