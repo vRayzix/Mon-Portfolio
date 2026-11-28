@@ -35,6 +35,11 @@ import vpSans from '../../assets/projects/cherrypie/vp-sans-regulation.png';
 import vpAvec from '../../assets/projects/cherrypie/vp-avec-regulation.png';
 import suivi from '../../assets/projects/cherrypie/suivi.png';
 import statistiques from '../../assets/projects/cherrypie/statistiques.png';
+import vmUtilisateurs from '../../assets/projects/cherrypie/vm-mariadb-utilisateurs.png';
+import vmPing from '../../assets/projects/cherrypie/vm-ping-bdd.png';
+import vmTables from '../../assets/projects/cherrypie/vm-tables-distantes.png';
+import vmPassage from '../../assets/projects/cherrypie/vm-passage-vp.png';
+import vmPytest from '../../assets/projects/cherrypie/vm-pytest.png';
 
 ## Présentation
 
@@ -66,7 +71,7 @@ D’après le Bilan, toutes les fonctionnalités du cahier des charges (Must, Sh
 
 La situation est celle d’un prestataire qui répond à un client : entretien avec le client, QQOQCP, puis cahier des charges avec les fonctionnalités priorisées en MoSCoW et un coût humain estimé à 100 h (50 h par personne). Le développement s’est fait en Python avec la stack imposée par la SAÉ : PyQt6 pour l’interface, sockets TCP et UDP avec `select`, `struct` ou `json` pour les trames, `QThread` et signaux Qt, MariaDB, pyqtgraph.
 
-Nous avons travaillé à deux sur l’ensemble du projet, souvent sur la même machine : l’entretien client, le cahier des charges, le code, la base de données et le déploiement. Aucune partie n’a été faite par un seul d’entre nous. J’ai défini l’architecture et le protocole : un serveur qui représente le rond-point dans une seule boucle `select`, un thread par client usager, une supervision PyQt6 reliée au réseau par un `QThread` et des signaux. Les grands choix ont été faits à deux. J’ai aussi rédigé les règles du projet (normes du cours, règles git).
+Nous avons travaillé à deux sur l’ensemble du projet, souvent sur la même machine : l’entretien client, le cahier des charges, le code, la base de données et le déploiement. Aucune partie n’a été faite par un seul d’entre nous. J’ai défini l’architecture et le protocole. Le serveur, qui représente le rond-point, traite tout le réseau sur un seul fil d’exécution (une boucle `select`), plus un thread dédié à l’écriture de l’historique en base. C’est côté clients qu’il y a un thread par usager. La supervision PyQt6 est reliée au réseau par un `QThread` et des signaux. Les grands choix ont été faits à deux. J’ai aussi rédigé les règles du projet (normes du cours, règles git).
 
 ### Apprentissages critiques ciblés
 
@@ -83,12 +88,12 @@ Composantes essentielles mobilisées :
 
 - **CE3.01** « en étant à l’écoute des besoins du client » : entretien, QQOQCP et cahier des charges rédigés avant toute ligne de code, sans outil d’IA.
 - **CE3.02** « en documentant le travail réalisé » : protocole, sécurité, UML et géométrie documentés dans `docs/`, et README de déploiement avec une section de dépannage.
-- **CE3.04** « en choisissant les outils de développement adaptés » : TCP pour ce qui ne doit pas se perdre, UDP pour les positions envoyées en continu, `select` pour servir tous les clients sans un thread par client, dépendances épinglées dans `requirements.txt`.
+- **CE3.04** « en choisissant les outils de développement adaptés » : TCP pour ce qui ne doit pas se perdre, UDP pour les positions envoyées en continu, `select` pour que le serveur serve tous les clients sur un seul fil, dépendances épinglées dans `requirements.txt`.
 - **CE3.05** « en intégrant les problématiques de sécurité » : toutes les trames sont signées (voir la compétence suivante).
 
 ### Description réflexive
 
-J’ai commencé par l’architecture, parce que la stack imposait un choix structurant : servir plusieurs clients avec `select` et des sockets non bloquantes, sans créer un thread par client côté serveur. C’est ce que j’ai le plus appris sur le plan technique. TCP ne délimite pas les messages : un `recv()` peut rendre une demi-trame ou deux trames collées, d’où l’en-tête de longueur.
+J’ai commencé par l’architecture, parce que la stack imposait un choix structurant : servir plusieurs clients avec `select` et des sockets non bloquantes, sur un seul fil côté serveur. Le seul autre thread du serveur écrit l’historique en base, pour que la base ne ralentisse jamais le trafic ; le thread par usager se trouve côté clients. C’est ce que j’ai le plus appris sur le plan technique. TCP ne délimite pas les messages : un `recv()` peut rendre une demi-trame ou deux trames collées, d’où l’en-tête de longueur.
 
 Côté interface, j’ai appris la règle de Qt : on ne touche jamais un widget depuis un thread secondaire. Tout passe par des signaux, que Qt remet à l’interface dans son propre thread.
 
@@ -96,7 +101,7 @@ Une difficulté est venue des données. Le script de création de la base passai
 
 Pour le code, j’ai utilisé Claude Code dans les limites déclarées dans l’IAgraphie (voir [Usage de l’IA](#usage-de-lia)). J’ai appris à travailler avec un assistant IA sans perdre la maîtrise : relire, tester, comprendre chaque choix.
 
-À la soutenance du 25/11, le projet a été jugé très bien. Le professeur a apprécié le bouton « Régulation active », qui montre la différence avec et sans régulation sur le même scénario. Le point à améliorer : nous savons analyser le code, mais nous devons encore mieux l’expliquer à l’oral. Si c’était à refaire, je m’entraînerais plus tôt à expliquer le code à voix haute, pas seulement à le relire.
+Si c’était à refaire, je m’entraînerais plus tôt à expliquer le code à voix haute, pas seulement à le relire.
 
 ### Traces et preuves
 
@@ -166,6 +171,18 @@ self.__reseau.etat_recu.connect(self.__afficher_etat)
 self.__reseau.etat_recu.connect(self.__panneau_suivi.noter_etat)
 ```
 
+**Un seul fil réseau côté serveur, un thread par usager côté clients** ([`client_usager.py`](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/blob/a2cf11f447e2a23365f038a351f440aec0a66a1a/src/cherrypie/client/client_usager.py#L44-L86), [`historique.py`](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/blob/a2cf11f447e2a23365f038a351f440aec0a66a1a/src/cherrypie/bdd/historique.py#L33-L45)) : chaque client usager est un thread, et le seul thread du serveur en plus de la boucle `select` est celui de l’historique.
+
+```python
+class ClientUsager(threading.Thread):
+    ...
+        super().__init__(name=f"client-{usager.identifiant}", daemon=True)
+
+class Historique(threading.Thread):
+    ...
+        super().__init__(name="historique", daemon=True)
+```
+
 **Les règles du régulateur** ([`regulateur.py`](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/blob/a2cf11f447e2a23365f038a351f440aec0a66a1a/src/cherrypie/serveur/regulateur.py#L138-L164)), appliquées dans l’ordre à chaque usager :
 
 ```python
@@ -208,10 +225,22 @@ return None
 <Figure
   src={statistiques}
   alt="Onglet Statistiques : temps de traversée du VP avec et sans régulation, et courbes de densité des quatre branches."
-  caption="L’onglet Statistiques (pyqtgraph). Comme les autres captures, elle est produite par scripts/generer_captures.py du dépôt, qui utilise la doublure de base des tests : ce n’est pas une lecture de la MariaDB de la VM."
+  caption="L’onglet Statistiques (pyqtgraph). Comme les captures du rond-point ci-dessus, elle est produite par scripts/generer_captures.py du dépôt, qui utilise la doublure de base des tests : ce n’est pas une lecture de la MariaDB de la VM."
 />
 
-[À COMPLÉTER : capture de MariaDB installée sur la VM bdd (`systemctl status mariadb` ou la liste des utilisateurs), de `init_bdd.py` qui affiche « Base prête », ou de l’onglet Statistiques alimenté par la vraie base.]
+**Sur les VM de recette, le 19/11**, la vraie base MariaDB :
+
+<Figure
+  src={vmTables}
+  alt="Terminal de la VM de l’application : commande mariadb vers 192.168.1.125 avec l’utilisateur cherrypie, et résultat de SHOW TABLES avec les tables evenement_connexion, passage_vp et releve_densite."
+  caption="Depuis la VM de l’application, connexion à MariaDB sur 192.168.1.125 avec l’utilisateur cherrypie : SHOW TABLES liste les trois tables de l’historique."
+/>
+
+<Figure
+  src={vmPassage}
+  alt="Deux fenêtres VirtualBox le 19 novembre à 16 h 14. À gauche, le client MariaDB 11.8.6 de Debian affiche une ligne de la table passage_vp : vp_1, entrée et sortie nations_nord, début 16:13:45, régulation 1, durée 14,44 s. À droite, la supervision CherryPie avec un scénario d’une voiture et d’un véhicule prioritaire."
+  caption="VM bdd, le 19/11 à 16:14 : MariaDB 11.8.6 de Debian. La table passage_vp contient la traversée de vp_1, entrée et sortie Bd des Nations (nord), commencée à 16:13:45, régulation active (regulation = 1), durée 14,4 s. À droite, la supervision avec un scénario d’une voiture et d’un VP."
+/>
 
 Commits :
 
@@ -228,11 +257,9 @@ Commits :
 
 ## Administrer un système d’information sécurisé
 
-**Niveau : [À COMPLÉTER : libellé du niveau. Dans l’onglet RT2 de la grille, la case reprend par erreur celui de la compétence « Connecter les entreprises et les usagers ».]**
-
 ### Contexte et situation professionnelle
 
-La sécurisation des messages figurait au cahier des charges en priorité Could (8 h estimées). Le risque est concret : sans protection, n’importe quel programme sur le réseau peut se faire passer pour un usager, ou renvoyer un `VP_ALERT` capturé pour bloquer les entrées du rond-point. La contrainte vient de la SAÉ : aucune bibliothèque de chiffrement externe n’est autorisée. Pour le déploiement sur des VM vierges, le professeur nous a conseillé de ne rien écrire en dur : les secrets passent par des variables d’environnement.
+La sécurisation des messages figurait au cahier des charges en priorité Could (8 h estimées). Le risque est concret : sans protection, n’importe quel programme sur le réseau peut se faire passer pour un usager, ou renvoyer un `VP_ALERT` capturé pour bloquer les entrées du rond-point. La contrainte vient de la SAÉ : aucune bibliothèque de chiffrement externe n’est autorisée. Pour le déploiement sur des VM vierges, rien ne devait être écrit en dur : les secrets passent par des variables d’environnement.
 
 J’ai défini la partie sécurité du protocole (signature HMAC et anti-rejeu), que nous avons codée à deux, comme le reste du projet. Sa documentation est dans `docs/securite.md`.
 
@@ -256,7 +283,7 @@ J’ai appris à signer des messages avec HMAC et à me protéger du rejeu, en c
 
 L’anti-rejeu a un coût que nous avons découvert au déploiement. La fenêtre de 5 s impose des horloges synchronisées entre les VM, et un écart de 34 s entre le poste et la VM faisait refuser toutes les trames, sans message clair. Il faut donc vérifier les horloges au déploiement. Le serveur et les clients expliquent maintenant la cause du refus, et l’option de dépannage permet d’élargir la fenêtre le temps d’une recette.
 
-Sortir les secrets du code, sur conseil du professeur, a aussi changé la façon de déployer : chaque programme lit la clé dans l’environnement ou la demande au clavier, sans l’afficher.
+Sortir les secrets du code a aussi changé la façon de déployer : chaque programme lit la clé dans l’environnement ou la demande au clavier, sans l’afficher.
 
 ### Traces et preuves
 
@@ -301,6 +328,8 @@ CREATE OR REPLACE USER 'cherrypie'@'$IP_VM_CODE' IDENTIFIED BY '$CHERRYPIE_BDD_M
 GRANT ALL PRIVILEGES ON cherrypie.* TO 'cherrypie'@'$IP_VM_CODE';
 ```
 
+Sur la VM bdd de la recette, `SELECT user, host FROM mysql.user` montre l’utilisateur `cherrypie` autorisé seulement depuis `192.168.1.183`, et ses connexions depuis `localhost` refusées (capture dans la compétence suivante).
+
 **La limite assumée**, extrait de [`docs/securite.md`](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/blob/a2cf11f447e2a23365f038a351f440aec0a66a1a/docs/securite.md#limites-assum%C3%A9es) :
 
 > Pas de confidentialité : les trames circulent en clair. Quelqu’un qui écoute le réseau peut lire les positions et les consignes, mais pas les modifier ni en fabriquer. Chiffrer demanderait une bibliothèque de cryptographie externe, que la stack imposée n’autorise pas, et un chiffrement écrit à la main serait plus dangereux qu’utile.
@@ -321,20 +350,27 @@ Commits :
 
 ### Contexte et situation professionnelle
 
-La recette se fait sur deux VM Debian vierges : une **VM bdd** avec MariaDB seule, une **VM code** qui fait tourner le serveur du rond-point. La supervision tourne sur un poste de travail (variante testée sous Windows) et joint la VM code par le réseau. D’après le Bilan, les deux VM et leur réseau interne ont été créés le 21/10, et le déploiement s’est fait le 3/11.
+La recette se fait sur deux VM Debian vierges : une **VM bdd** avec MariaDB seule, une **VM code** qui fait tourner le serveur du rond-point. La supervision peut tourner sur un poste de travail (variante testée sous Windows d’après le README) ou dans le bureau graphique d’une VM, comme sur les captures de la recette du 19/11. D’après le Bilan, les deux VM et leur réseau interne ont été créés le 21/10, et le premier déploiement s’est fait le 3/11.
 
 Nous étions en binôme, souvent sur la même machine. Le compte GitHub d’Ilkan ne permettait pas de pousser : il travaillait sur un clone local et m’envoyait son code, que je poussais. Tous les commits sont donc sur mon compte, quel que soit leur auteur. Nous avons chacun installé MariaDB et fait les essais sur VM.
 
 ### Apprentissages critiques ciblés
 
 - **AC21.03** : « Déployer des postes clients et des solutions virtualisées adaptées à une situation donnée ».
-  Chaque VM a un rôle unique, et le poste de supervision joue le rôle de client. Nous avons rendu l’application déployable sur des machines vierges, sans valeur écrite en dur : options de ligne de commande (`--hote`, `--bdd-hote`…), avec la priorité option, puis variable d’environnement, puis `config.ini`, puis valeur par défaut. Le README décrit le déploiement pas à pas, avec une section de dépannage.
+  Chaque VM a un rôle unique ; la supervision et les clients usagers jouent le rôle de postes clients. Nous avons rendu l’application déployable sur des machines vierges, sans valeur écrite en dur : options de ligne de commande (`--hote`, `--bdd-hote`…), avec la priorité option, puis variable d’environnement, puis `config.ini`, puis valeur par défaut. Le README décrit le déploiement pas à pas, avec une section de dépannage.
 - **AC21.06** : « Travailler en équipe pour développer ses compétences professionnelles ».
-  Les règles git font partie des règles du projet, que j’ai rédigées : commits atomiques, une branche par sujet, fusion dans `main` avec `--no-ff` pour garder l’historique. Le dépôt compte environ 317 commits, dont 25 fusions de branches (Bilan). Le travail d’Ilkan transitait par moi pour être poussé.
+  Les règles git font partie des règles du projet, que j’ai rédigées : commits atomiques, une branche par sujet, fusion dans `main` avec `--no-ff` pour garder l’historique. La branche `main` du dépôt compte 319 commits, dont 25 fusions de branches (`git rev-list --count` et `git log --merges`, au commit `d99eb03`). Le travail d’Ilkan transitait par moi pour être poussé.
 
 ### Description réflexive
 
-J’ai appris à déployer une application sur plusieurs machines et à diagnostiquer une erreur qui n’existait pas chez moi. Sur Debian 13 vierge, des conflits apt ont été réglés avec un `full-upgrade` avant l’installation. La version 26.7.0 du pilote MariaDB plantait (`TypeError`, un délai en `float` au lieu d’un `int`) : je l’ai diagnostiqué puis contourné avec la version 8.0.33. [À COMPLÉTER : le `requirements.txt` du dépôt épingle toujours `mysql-connector-python==26.7.0` et aucun commit ne montre le passage à 8.0.33. Ajouter la preuve ou corriger cette phrase.]
+J’ai appris à déployer une application sur plusieurs machines et à diagnostiquer une erreur qui n’existait pas chez moi. Sur Debian 13 vierge, des conflits apt ont été réglés avec un `full-upgrade` avant l’installation. La version 26.7.0 du pilote `mysql-connector-python` plantait (`TypeError`, un délai en `float` au lieu d’un `int`) : je l’ai diagnostiqué puis contourné en épinglant la version 8.0.33, le 19/11 (commit [d99eb03](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/d99eb03c48a1cf617af202c852d42405b820e1d2)). Les premières lignes du [`requirements.txt`](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/blob/d99eb03c48a1cf617af202c852d42405b820e1d2/requirements.txt) actuel du dépôt :
+
+```text
+mysql-connector-python==8.0.33
+PyQt6==6.11.0
+PyQt6-Qt6==6.11.2
+pyqtgraph==0.14.0
+```
 
 Les autres pannes de la recette sont l’erreur SQL 1064 et l’écart d’horloge de 34 s, décrits plus haut. Elles ne se voyaient qu’en conditions réelles : les tests automatiques tournaient sur une seule machine, avec une fausse base. Leurs correctifs ont été regroupés sur une branche dédiée, fusionnée ensuite.
 
@@ -368,12 +404,30 @@ Côté équipe, centraliser les envois sur mon compte a marché, mais l’histor
 *   7bd463e Merge branch 'feature/cli-deploiement'
 ```
 
-[À COMPLÉTER : captures du déploiement réel : les deux VM Debian, le serveur lancé sur la VM code et la supervision connectée depuis le poste.]
+**La recette sur les VM, le 19/11 :**
 
-[À COMPLÉTER : extraits des relevés de décisions hebdomadaires (répartition du travail par séance), absents des sources fournies.]
+<Figure
+  src={vmUtilisateurs}
+  alt="Deux fenêtres VirtualBox le 19 novembre à 16 h 12. À gauche, un terminal root sur la VM bdd : connexions de cherrypie depuis localhost refusées avec l’erreur 1045, table mysql.user où cherrypie n’est autorisé que depuis 192.168.1.183, puis ALTER USER, GRANT et SHOW DATABASES qui liste cherrypie. À droite, la supervision CherryPie connectée, régulation active."
+  caption="Recette du 19/11 sous VirtualBox. À gauche, la VM bdd : l’utilisateur cherrypie est refusé depuis localhost (erreur 1045), car MariaDB ne l’accepte que depuis 192.168.1.183 ; les droits sont redonnés avec ALTER USER et GRANT, et SHOW DATABASES liste la base cherrypie. À droite, la supervision CherryPie lancée dans l’autre VM, connectée au serveur, régulation active."
+/>
+
+<div class="figure-row">
+  <Figure
+    src={vmPing}
+    alt="Terminal de la VM de l’application : ping de 192.168.1.125, cinq réponses avec un temps d’environ 0,17 ms, 0 % de perte."
+    caption="Depuis la VM de l’application, ping de 192.168.1.125, l’adresse de la VM bdd : 5 paquets transmis, 5 reçus, 0 % de perte."
+  />
+  <Figure
+    src={vmPytest}
+    alt="Terminal de la VM de l’application : lancement de pytest avec QT_QPA_PLATFORM=offscreen, barre de progression jusqu’à 100 %, résultat 833 passed, 1 skipped en 77,89 secondes."
+    caption="Sur la VM de l’application, la suite de tests lancée avec QT_QPA_PLATFORM=offscreen : 833 tests réussis et 1 ignoré, en 77,89 s."
+  />
+</div>
 
 Commits :
 
+- [d99eb03](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/d99eb03c48a1cf617af202c852d42405b820e1d2) : `mysql-connector-python` épinglé en 8.0.33 dans `requirements.txt`.
 - [27033b7](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/27033b7a3e190da62e5c78fa7eb0b8b3826b4552) et [502cf9a](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/502cf9a8822d3ec3b553415ffa355ba408e8102a) : options de ligne de commande pour le serveur, la supervision et `init_bdd.py`, et ordre de résolution des paramètres.
 - [3e8918f](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/3e8918f2c39c46d87a48dbd226e486cb4f86ee30) : README de déploiement sur des VM Debian vierges.
 - [9bb5afa](https://github.com/vRayzix/SAE3.02_Developper-une-application-communicante/commit/9bb5afa9b543c20541cf0f61ec5602cf393012f4) : section Dépannage, un symptôme par ligne avec sa vérification.
@@ -406,5 +460,3 @@ Usage déclaré dans l’IAgraphie remise avec le Bilan. L’outil utilisé est 
 </div>
 
 L’IAgraphie note aussi les erreurs de l’outil : il avait d’abord compté cinq branches au lieu de quatre pour le rond-point, et des tests sur une fausse base ne pouvaient pas voir l’erreur 1064. Le jugement sur ce qui est correct restait le nôtre. Ma façon de travailler avec l’outil : je pilotais, je relisais, je testais sur VM et je déboguais.
-
-[À COMPLÉTER : l’IAgraphie déclare le niveau A pour le portfolio, alors que le texte de cette page a été rédigé avec un assistant IA à partir de mes notes et des livrables. Mettre la déclaration à jour ou réécrire la page.]
