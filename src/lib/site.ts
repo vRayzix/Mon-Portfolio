@@ -1,9 +1,9 @@
 export const site = {
   name: 'Lucas Carriat',
   role: 'Étudiant en réseaux et télécoms',
-  headline: 'Stage en administration systèmes et réseaux',
+  headline: 'Portfolio',
   description:
-    'Lucas Carriat, étudiant en réseaux et télécommunications, recherche un stage de 9 semaines en administration systèmes et réseaux d’avril à juin 2027. Homelab Debian supervisé, déploiements Linux, réseaux Cisco.',
+    'Portfolio de Lucas Carriat, étudiant en réseaux et télécommunications, parcours cybersécurité : homelab Debian supervisé et relié à un SIEM, déploiements Linux, réseaux Cisco.',
   locale: 'fr_FR',
   email: 'lucalexandrecrr@gmail.com',
   linkedin: 'https://www.linkedin.com/in/lucas-c-961610396/',
