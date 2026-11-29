@@ -2,4 +2,4 @@
 
 Site personnel de Lucas Carriat
 
-En ligne : <https://vrayzix.github.io/Mon-Portfolio/>
+En ligne : <https://vrayzix.me/Mon-Portfolio/>
